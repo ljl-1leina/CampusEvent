@@ -1,0 +1,5 @@
+# 生产环境：数据库与 Redis 连接信息一律由环境变量注入，不写默认值
+logging:
+  level:
+    com.campusevent: info
+    root: warn

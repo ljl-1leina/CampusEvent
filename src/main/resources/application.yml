@@ -20,7 +20,8 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: "${DB_URL:jdbc:mysql://localhost:3306/campusevent?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}"
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:}
+    # 默认值与 docker-compose.yml 中的本地容器一致；生产环境必须用环境变量覆盖
+    password: ${DB_PASSWORD:root}
   data:
     redis:
       host: ${REDIS_HOST:localhost}

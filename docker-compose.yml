@@ -1,0 +1,56 @@
+# 本地开发依赖：MySQL 8.0 + Redis 7
+#
+# 启动：      docker compose up -d
+# 查看状态：  docker compose ps
+# 看日志：    docker compose logs -f mysql
+# 彻底重置：  docker compose down -v     # -v 会连数据卷一起删，慎用
+#
+# 注意：sql/ 下两个脚本只在数据卷为空时执行一次。
+# 改过表结构后要重新初始化，必须先 down -v 再 up，否则改动不会生效。
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: campusevent-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: campusevent
+      # 容器时区必须跟应用一致，否则 CURRENT_TIMESTAMP 写入的时间会差 8 小时
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+08:00
+    ports:
+      # 只绑定 127.0.0.1，避免把库暴露到局域网
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 按文件名前缀排序执行，保证建表先于初始化数据
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/init-data.sql:/docker-entrypoint-initdb.d/02-init-data.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: campusevent-redis
+    # 本地开发不设密码，应用侧 REDIS_PASSWORD 默认为空即可连上
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  mysql-data:
+  redis-data:

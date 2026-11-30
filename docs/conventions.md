@@ -126,12 +126,18 @@ public class BizException extends RuntimeException {
 
 **传递方式**：请求头 `Authorization: Bearer <token>`。禁止用查询参数或自定义头传 token（会进访问日志、浏览器历史与 Referer）。
 
-**拦截器**按顺序做四件事：
+**拦截器**拆成两个，注册顺序不能反：
 
-1. 取 `Authorization`，缺失或不以 `Bearer ` 开头 → 401「请先登录」。
-2. 用 `login:token:{token}` 查 Redis，取不到 → 401「请先登录」。
-3. 取到 → `EXPIRE` 续期 30 分钟，不重写 value。
-4. 将 `userId`、`role` 写入 `ThreadLocal`。
+1. `TokenRefreshInterceptor`（`/api/**` 全部路径，顺序 1）
+   - 请求头没有合法 `Bearer` → 静默放行，不抛异常
+   - `login:token:{token}` 取不到、或值格式非法 → 静默放行，交给下一个拦截器判断
+   - 取到 → `EXPIRE` 续期 30 分钟（不重写 value），把 `userId`、`role`、`token` 写入 `ThreadLocal`
+   - **公开接口同样要走这一步**。用户可能长时间只浏览活动列表，若只在受保护接口续期，等他要报名时 token 已经过期
+   - `afterCompletion` 里执行 `UserContext.clear()`；清理放这里，才能覆盖被鉴权拦截器排除的注册、登录路径
+2. `LoginRequiredInterceptor`（`/api/**`，排除注册与登录，顺序 2）
+   - `UserContext` 为空 → 401「请先登录」
+   - 不查库、不查 Redis，只判断登录态是否存在。`role` 已随 token 缓存在 Redis，无需回表
+   - 活动列表与详情按「GET + 路径」放行；`excludePathPatterns` 无法区分请求方法，而 `POST /api/activity` 必须校验登录
 
 **红线**：
 
@@ -214,9 +220,10 @@ spring:
 
 红线：
 
-- 不打印密码、token、完整手机号。
-- 手机号需要展示时脱敏为 `138****0001`。
+- 不打印原始密码与 token。
 - 异常日志必须带堆栈，不要只打 message。
+- 记录手机号时把 userId 一并打出来，排查靠 userId 定位，手机号用于和用户描述对照。
+- `dev` profile 的 SQL 日志（`StdOutImpl`）会输出完整参数，仅限本地调试；`prod` 禁止配置 `log-impl`。
 
 ---
 

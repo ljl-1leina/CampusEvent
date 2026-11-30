@@ -1,6 +1,11 @@
 -- CampusEvent 建表脚本（MVP）
 -- 对应 docs/data-model.md §2
 -- 注意：本脚本会 DROP 三张表后重建，仅用于本地开发库，不要在有数据的库上执行。
+--
+-- 必须显式声明字符集：Docker 入口脚本里的 mysql 客户端在 POSIX locale 下会回落到
+-- latin1，导致中文注释与数据被双重编码写入。
+
+SET NAMES utf8mb4;
 
 CREATE DATABASE IF NOT EXISTS campusevent
     DEFAULT CHARACTER SET utf8mb4

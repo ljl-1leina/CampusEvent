@@ -5,6 +5,10 @@
 --   raw = 123456
 --   两个账号使用不同 salt，因此哈希不同，属正常现象。
 -- 如需重置密码，用同样方式重新生成后替换，不要手工拼哈希。
+--
+-- 必须显式声明字符集，原因同 schema.sql：容器内 mysql 客户端默认 latin1 会写坏中文。
+
+SET NAMES utf8mb4;
 
 USE campusevent;
 

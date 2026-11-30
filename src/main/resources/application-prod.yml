@@ -3,3 +3,10 @@ logging:
   level:
     com.campusevent: info
     root: warn
+
+# 接口文档不对公网暴露
+knife4j:
+  production: true
+springdoc:
+  api-docs:
+    enabled: false

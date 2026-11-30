@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理。HTTP 状态码与 Result.code 同值，靠 ResponseEntity 设置。
@@ -47,9 +48,11 @@ public class GlobalExceptionHandler {
         return build(400, "参数错误");
     }
 
-    @ExceptionHandler(NoHandlerFoundException.class)
-    public ResponseEntity<Result<Void>> handleNoHandlerFound(NoHandlerFoundException e) {
-        log.warn("路径不存在: {} {}", e.getHttpMethod(), e.getRequestURL());
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+    public ResponseEntity<Result<Void>> handleNotFound(Exception e) {
+        // NoHandlerFoundException：没有任何 handler 匹配
+        // NoResourceFoundException：命中静态资源 handler 但文件不存在（静态映射若被开启才会走到）
+        log.warn("资源不存在: {}", e.getMessage());
         return build(404, "资源不存在");
     }
 

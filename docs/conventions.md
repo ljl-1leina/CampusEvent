@@ -34,6 +34,7 @@
 | spring-security-crypto | BCrypt 密码加密 |
 | lombok | 简化样板代码 |
 | spring-boot-starter-test | 单元测试与 MockMvc（test 作用域） |
+| knife4j-openapi3-jakarta-spring-boot-starter | 接口文档，启动后访问 `/doc.html`；仅 dev 开放，prod 用 `knife4j.production` 关闭 |
 
 ---
 
@@ -118,9 +119,9 @@ public class BizException extends RuntimeException {
 - 处理映射：
   - `BizException` → 对应 code + message
   - `MethodArgumentNotValidException` → 400 + 第一条校验错误
-  - `NoHandlerFoundException` → 404 + “资源不存在”
+  - `NoHandlerFoundException` / `NoResourceFoundException` → 404 + “资源不存在”
   - 其他 `Exception` → 500 + “系统异常”
-- 需开启 `spring.mvc.throw-exception-if-no-handler-found=true`，否则访问不存在的路径会返回 Spring 默认错误结构，破坏统一返回。
+- 需开启 `spring.mvc.throw-exception-if-no-handler-found=true`，并**保持** `spring.web.resources.add-mappings=false`。若开启默认静态映射，`/api/xxx` 这类不存在的路径也会匹配到 `/**` 资源 handler，拦截器随之执行并返回 401，掩盖掉本该是 404 的结果。Knife4j 需要的 `doc.html` 与 `webjars` 在 `WebMvcConfig` 里单独放行，不要图省事整体打开静态映射。
 
 ### 3.3 登录态
 

@@ -70,13 +70,12 @@ CREATE TABLE tb_registration (
     student_no  VARCHAR(32)     NOT NULL                COMMENT '学号',
     phone       VARCHAR(20)     NOT NULL                COMMENT '报名手机号，报名时取自账号，不接受客户端传入',
     remark      VARCHAR(200)    NOT NULL DEFAULT ''     COMMENT '备注',
-    status      TINYINT         NOT NULL DEFAULT 0      COMMENT '0 已报名 / 1 已取消',
-    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
     updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_activity_user (activity_id, user_id),
     KEY idx_user_created (user_id, created_at),
-    KEY idx_activity_status (activity_id, status)
+    KEY idx_activity_created (activity_id, created_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '报名';
 ```
 
@@ -91,9 +90,11 @@ CREATE TABLE tb_registration (
 | tb_activity | `idx_organizer` | 我的活动：`WHERE organizer_id=?` |
 | tb_registration | `uk_activity_user` | 一人一活动唯一，兜底重复报名 |
 | tb_registration | `idx_user_created` | 我的报名：`WHERE user_id=? ORDER BY created_at DESC` |
-| tb_registration | `idx_activity_status` | 报名名单：`WHERE activity_id=? AND status=0` |
+| tb_registration | `idx_activity_created` | 报名名单：`WHERE activity_id=? ORDER BY created_at ASC` |
 
-`uk_activity_user` 是唯一索引，同时承担“防重复报名”的最后一道防线。应用层先查后插，并发下仍可能冲突，靠它兜底。
+`uk_activity_user` 是唯一索引，同时承担“防重复报名”的全部职责。报名不先查后插，直接插入、撞索引即返回 409，这样既没有竞态窗口，也省掉一次查询。
+
+取消报名是物理删除，所以表里永远只有当前有效的报名，任何统计（人数、名单、未来的名额校验）都不需要再叠加状态条件。
 
 ---
 
@@ -121,25 +122,17 @@ MVP 只用 Redis 存登录 token，不涉及缓存与名额。
 
 - 下架不可逆（MVP），要重新发布只能新建活动。
 - “已结束”不落状态，用 `end_time <= now()` 判断。已结束的活动仍可查看详情，只是不再出现在列表中。
-- MVP 不做任何删除：已结束、已下架的活动均保留，靠状态与时间过滤，报名记录不产生孤儿。
+- **活动永不删除**：已结束、已下架的活动均保留，靠状态与时间过滤。报名记录因此不会变成孤儿——唯一的删除是用户主动取消报名，删的是自己的记录。
 
 ### 5.2 报名
 
-```
-已报名(0) ──取消──> 已取消(1)
-已取消(1) ──重新报名──> 已报名(0)
-```
+报名没有状态机：取消即删除记录，表里只保留当前有效的报名。
 
-- 复用同一条记录，不新增行。
-- 状态更新必须带状态条件，防并发覆盖：
+- **取消**：`DELETE FROM tb_registration WHERE activity_id = ? AND user_id = ?`。影响行数为 0 表示没报过名或已取消过，统一返回 404「报名记录不存在」。
+- **重复报名**：不做「先查再插」，直接 `INSERT`，靠 `uk_activity_user` 拒绝，转 409「已报名」。一次写入同时完成去重与并发保护，没有竞态窗口。
+- **重新报名**：插入新记录，`created_at` 即新的报名时间；唯一索引保证不会出现两条。
 
-```sql
-UPDATE tb_registration
-SET status = 1, updated_at = NOW()
-WHERE id = ? AND status = 0;
-```
-
-影响行数为 0 说明状态已被改过，按幂等处理。
+这样「报名人数」「报名名单」这类查询天然正确，不需要每处都记得加状态条件。
 
 ---
 
@@ -147,8 +140,9 @@ WHERE id = ? AND status = 0;
 
 | 场景 | 做法 |
 | --- | --- |
-| 重复报名 | 先查 `uk_activity_user`，再插入；并发冲突时捕获唯一索引异常，转「已报名」 |
-| 取消 / 重新报名 | 带 `status` 条件的 UPDATE，影响行数为 0 视为已处理 |
+| 重复报名 | 不先查后插，直接 INSERT，捕获 `uk_activity_user` 冲突转「已报名」 |
+| 取消报名 | 按 `(activity_id, user_id)` 直接 DELETE，影响行数为 0 视为没报过名 |
+| 重新报名 | 插入新记录，报名时间即当前时间；唯一索引保证不会产生两条 |
 | 活动编辑 | 只更新允许的字段，`sign_start_time`、`sign_deadline` 不参与更新 |
 | 时间字段 | 统一 `LocalDateTime`，JDBC 时区 `Asia/Shanghai`；应用启动时固定 JVM 默认时区为 `Asia/Shanghai`，与 MySQL 会话时区一致，否则窗口判断与 `CURRENT_TIMESTAMP` 会差 8 小时 |
 

@@ -51,7 +51,7 @@ CREATE TABLE tb_activity (
     KEY idx_organizer (organizer_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '活动';
 
--- 2.3 报名。一人一活动仅一条
+-- 2.3 报名。一人一活动仅一条，取消即删除记录
 CREATE TABLE tb_registration (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     activity_id BIGINT UNSIGNED NOT NULL                COMMENT '活动 id',
@@ -60,11 +60,10 @@ CREATE TABLE tb_registration (
     student_no  VARCHAR(32)     NOT NULL                COMMENT '学号',
     phone       VARCHAR(20)     NOT NULL                COMMENT '报名手机号，报名时取自账号，不接受客户端传入',
     remark      VARCHAR(200)    NOT NULL DEFAULT ''     COMMENT '备注',
-    status      TINYINT         NOT NULL DEFAULT 0      COMMENT '0 已报名 / 1 已取消',
-    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
     updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_activity_user (activity_id, user_id),
     KEY idx_user_created (user_id, created_at),
-    KEY idx_activity_status (activity_id, status)
+    KEY idx_activity_created (activity_id, created_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '报名';

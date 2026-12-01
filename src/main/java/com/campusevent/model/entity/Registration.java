@@ -1,6 +1,8 @@
 package com.campusevent.model.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -8,7 +10,10 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 报名记录。一人一活动仅一条，取消后重新报名复用同一条记录。
+ * 报名记录。一人一活动最多一条，由 uk_activity_user 唯一索引保证。
+ * <p>
+ * 取消报名是物理删除，所以这张表里只有"当前有效的报名"，没有状态字段。
+ * 重新报名会插入一条新记录，created_at 即新的报名时间。
  */
 @Data
 @TableName("tb_registration")
@@ -30,10 +35,12 @@ public class Registration {
 
     private String remark;
 
-    /** 0 已报名 / 1 已取消，取值见 RegistrationStatus */
-    private Integer status;
-
+    /** 报名时间 */
     private LocalDateTime createdAt;
 
+    /**
+     * 更新时绝不写这一列，交给数据库的 ON UPDATE CURRENT_TIMESTAMP。
+     */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime updatedAt;
 }

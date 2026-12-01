@@ -1,6 +1,8 @@
 package com.campusevent.model.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -46,5 +48,10 @@ public class Activity {
 
     private LocalDateTime createdAt;
 
+    /**
+     * 更新时绝不写这一列，交给数据库的 ON UPDATE CURRENT_TIMESTAMP。
+     * 否则 MP 会把实体里读出来的旧值写回 SET，MySQL 认为已显式赋值，不再自动更新。
+     */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime updatedAt;
 }

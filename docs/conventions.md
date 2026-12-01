@@ -155,9 +155,9 @@ public class BizException extends RuntimeException {
 状态值必须定义在枚举里，禁止裸数字。
 
 ```java
-public enum RegistrationStatus {
-    REGISTERED(0, "已报名"),
-    CANCELLED(1, "已取消");
+public enum ActivityStatus {
+    PUBLISHED(0, "已发布"),
+    OFFLINE(1, "已下架");
 
     private final int code;
     private final String desc;
@@ -170,7 +170,8 @@ public enum RegistrationStatus {
 | --- | --- |
 | UserRole | 0 用户 / 1 组织者 |
 | ActivityStatus | 0 已发布 / 1 已下架 |
-| RegistrationStatus | 0 已报名 / 1 已取消 |
+
+报名没有状态枚举——取消即删除记录，见 `mvp.md` §6.2。
 
 扩展新状态时追加在末尾，不改已有值。
 
@@ -239,8 +240,8 @@ MVP 至少覆盖以下用例：
 - [ ] 登录：密码错误、手机号不存在
 - [ ] 创建活动：非组织者被拒、时间顺序非法被拒（含 `end_time` 不晚于 `start_time`）
 - [ ] 报名：未开始、已截止、重复报名、学号格式非法
-- [ ] 取消：非本人被拒、重复取消幂等
-- [ ] 重新报名：窗口内可重报且记录数不变
+- [ ] 取消：未报名返回 404、重复取消返回 404、记录确实被删除
+- [ ] 重新报名：窗口内可重报，生成新记录，`created_at` 为重新报名时刻
 
 约定：
 

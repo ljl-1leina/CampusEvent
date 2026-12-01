@@ -20,4 +20,8 @@ public enum ActivityStatus {
         this.code = code;
         this.desc = desc;
     }
+
+    public boolean matches(Integer code) {
+        return code != null && code == this.code;
+    }
 }

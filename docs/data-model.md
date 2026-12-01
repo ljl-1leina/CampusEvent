@@ -150,7 +150,7 @@ WHERE id = ? AND status = 0;
 | 重复报名 | 先查 `uk_activity_user`，再插入；并发冲突时捕获唯一索引异常，转「已报名」 |
 | 取消 / 重新报名 | 带 `status` 条件的 UPDATE，影响行数为 0 视为已处理 |
 | 活动编辑 | 只更新允许的字段，`sign_start_time`、`sign_deadline` 不参与更新 |
-| 时间字段 | 统一 `LocalDateTime`，JDBC 时区 `Asia/Shanghai` |
+| 时间字段 | 统一 `LocalDateTime`，JDBC 时区 `Asia/Shanghai`；应用启动时固定 JVM 默认时区为 `Asia/Shanghai`，与 MySQL 会话时区一致，否则窗口判断与 `CURRENT_TIMESTAMP` 会差 8 小时 |
 
 ---
 

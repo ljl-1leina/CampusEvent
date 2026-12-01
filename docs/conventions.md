@@ -208,6 +208,9 @@ spring:
 ```
 
 - 时区统一 `Asia/Shanghai`，JDBC URL 带 `serverTimezone=Asia/Shanghai`。
+- **必须在 `main` 启动前固定 JVM 默认时区**（`TimeZone.setDefault`）。`LocalDateTime.now()` 取的是 JVM 默认时区，而 Linux 容器默认 UTC：不设置的话报名窗口会整体偏移 8 小时，用户会看到「活动已上架但报名提示未开始」。
+- 数据库会话时区必须与应用一致（`docker-compose.yml` 里 MySQL 用 `--default-time-zone=+08:00`）。这条不能省：`created_at` 由数据库 `CURRENT_TIMESTAMP` 生成，窗口判断由应用 `now()` 完成，两边差 8 小时就会出现「创建时间比当前时间晚 8 小时」这类脏数据。
+- 只有 `spring.jackson.time-zone` 和 JDBC 的 `serverTimezone` 是不够的，它们都管不着 `LocalDateTime`——前者只影响 `java.util.Date` 的序列化，后者只影响 `TIMESTAMP` 的读写。
 
 ---
 
